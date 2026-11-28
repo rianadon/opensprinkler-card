@@ -24,6 +24,9 @@
   "devDependencies": {
     "@babel/core": "^7.16.5",
     "@rollup/plugin-json": "^4.1.0",
+    "@types/node": "^26.6.11",
+    "ava": "^8.5.0",
+    "playwright": "^1.65.1",
     "prettier": "^2.5.1",
     "rollup": "^2.61.1",
     "rollup-plugin-babel": "^4.4.0",
@@ -31,11 +34,20 @@
     "rollup-plugin-node-resolve": "^5.2.0",
     "rollup-plugin-serve": "^1.1.0",
     "rollup-plugin-terser": "^7.0.2",
-    "rollup-plugin-typescript2": "^0.31.1",
+    "rollup-plugin-typescript2": "^0.37.0",
     "typescript": "^4.5.4"
   },
   "scripts": {
     "start": "rollup -c rollup.config.dev.js --watch",
-    "build": "rollup -c"
+    "build": "rollup -c",
+    "test": "ava"
+  },
+  "ava": {
+    "files": [
+      "test/**/*.test.ts"
+    ],
+    "extensions": [
+      "ts"
+    ]
   }
 }

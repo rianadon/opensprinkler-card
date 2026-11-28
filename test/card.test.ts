@@ -1,0 +1,118 @@
+import test from 'ava'
+import type { Browser, Locator } from 'playwright'
+import {
+    controller,
+    deepText,
+    launchBrowser,
+    openCard,
+    program,
+    running,
+    station,
+    waitForText,
+    type MockEntity,
+} from './util.ts'
+
+let browser: Browser
+
+test.before(async () => {
+    browser = await launchBrowser()
+})
+test.after.always(async () => await browser?.close())
+
+/** A controller with three idle stations and a program; `overrides` replace entities with the same id */
+const entities = (overrides: MockEntity[][] = []): MockEntity[] => {
+    const all = [
+        ...controller(),
+        ...station(0, 'Front Lawn'),
+        ...station(1, 'Arbor Drip'),
+        ...station(2, 'Back Yard'),
+        ...program(0, 'Morning'),
+        ...overrides.flat(),
+    ]
+    return [...new Map(all.map((e) => [e.entity_id, e])).values()]
+}
+
+/** Text of each timer bar (running or waiting station) in the card */
+const barTexts = async (card: Locator) =>
+    Promise.all((await card.locator('opensprinkler-timer-bar-entity-row').all()).map(deepText))
+
+test('Idle controller shows only the header', async (t) => {
+    const { card } = await openCard(browser, entities())
+    t.is(await deepText(card), 'Sprinkler')
+    t.deepEqual(await barTexts(card), [])
+})
+
+test('Custom name', async (t) => {
+    const { card } = await openCard(browser, entities(), { name: 'Backyard Sprinklers' })
+    t.is(await deepText(card), 'Backyard Sprinklers')
+})
+
+test('Manually running station shows a timer bar', async (t) => {
+    const { card, setState } = await openCard(browser, entities())
+    await setState('sensor.arbor_drip_station_status', 'manual', running(99, 600))
+
+    t.regex(await waitForText(card, (s) => s.includes('Arbor Drip')), /Running Stations Manually/)
+    const bars = await barTexts(card)
+    t.is(bars.length, 1)
+    t.regex(bars[0], /^Arbor Drip (10:00|9:5\d)$/)
+})
+
+test('Run-once program lists running stations before waiting ones', async (t) => {
+    const { card } = await openCard(
+        browser,
+        entities([
+            station(0, 'Front Lawn', 'waiting', running(254, 300)),
+            station(2, 'Back Yard', 'once_program', running(254, 300)),
+        ]),
+    )
+    t.regex(await deepText(card), /Running Once Program/)
+    const bars = await barTexts(card)
+    t.is(bars.length, 2)
+    t.regex(bars[0], /^Back Yard/)
+    t.regex(bars[1], /^Front Lawn/)
+})
+
+test('Running program is named in the header', async (t) => {
+    const { card } = await openCard(
+        browser,
+        entities([
+            program(0, 'Morning', 'on'),
+            station(1, 'Arbor Drip', 'program', running(0, 120)),
+        ]),
+    )
+    t.regex(await deepText(card), /Running Morning/)
+})
+
+test('Rain delay is shown in the header', async (t) => {
+    const stop = new Date(Date.now() + 5 * 3600 * 1000 + 60000)
+    const { card } = await openCard(browser, entities([controller(stop)]))
+    t.regex(await deepText(card), /Rain delay ends in 5 hours/)
+})
+
+test('Popup lists stations and programs', async (t) => {
+    const { page, card } = await openCard(browser, entities())
+    // The dots are an mwc-icon-button, which is undefined (and has no size) outside Home Assistant
+    await card.locator('opensprinkler-generic-entity-row .more-info').first().dispatchEvent('click')
+    const popup = page.locator('opensprinkler-more-info-dialog')
+    const text = await waitForText(popup, (s) => s.includes('Programs'))
+    for (const s of ['Stations', 'Front Lawn', 'Arbor Drip', 'Back Yard', 'Programs', 'Morning']) {
+        t.true(text.includes(s), `popup contains ${s}`)
+    }
+})
+
+test('Extra entities render a station control that runs the station', async (t) => {
+    const { card, serviceCalls } = await openCard(browser, entities(), {
+        extra_entities: ['Controls', 'sensor.front_lawn_station_status'],
+    })
+    const extras = card.locator('.extras')
+    t.regex(await deepText(extras), /^Controls Front Lawn/)
+
+    await extras.locator('opensprinkler-control .button').dispatchEvent('click')
+    t.deepEqual(await serviceCalls(), [
+        [
+            'opensprinkler',
+            'run',
+            { entity_id: 'sensor.front_lawn_station_status', run_seconds: undefined },
+        ],
+    ])
+})
