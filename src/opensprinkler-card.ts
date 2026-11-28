@@ -1,5 +1,5 @@
 import { LitElement, css, html, TemplateResult } from 'lit';
-import { customElement, state, property } from "lit/decorators";
+import { customElement, state, property } from "lit/decorators.js";
 import { HomeAssistant, LovelaceCardEditor } from 'custom-card-helpers';
 import { PropertyValues } from 'lit-element';
 import { UnsubscribeFunc } from 'home-assistant-js-websocket';
@@ -15,7 +15,7 @@ import "./opensprinkler-control";
 import { MoreInfoDialog } from './opensprinkler-more-info-dialog';
 import { EntitiesFunc, hasManual, hasRainDelayActive, hasRunOnce, isPlayPausable, isProgram, isRainDelayStopTime, isStation, lineHeight, osName, stateActivated, stateWaiting } from './helpers';
 import { renderState } from './opensprinkler-state';
-import { styleMap } from 'lit/directives/style-map';
+import { styleMap } from 'lit/directives/style-map.js';
 import { relativeTime } from './relative_time';
 
 // This puts your card into the UI card picker dialog

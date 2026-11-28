@@ -1,6 +1,6 @@
 import { mdiClose } from "@mdi/js";
 import { html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators.js";
 import { computeRTL, fireEvent, HomeAssistant } from "custom-card-helpers";
 import { OpensprinklerCardConfig, HassEntity } from "./types";
 import { styles } from "./styles";
@@ -10,7 +10,7 @@ import { OpensprinklerCard } from "./opensprinkler-card";
 import { haStyleDialog, haStyleMoreInfo } from "./ha_style";
 import { EntitiesFunc, hasRunOnce, isController, isEnabled, isProgram, isState, isStation, lineHeight } from "./helpers";
 import { renderState } from "./opensprinkler-state";
-import { styleMap } from "lit/directives/style-map";
+import { styleMap } from "lit/directives/style-map.js";
 
 export interface MoreInfoDialogParams {
   config: OpensprinklerCardConfig;

@@ -1,6 +1,6 @@
 import { mdiPlay, mdiStop } from "@mdi/js";
 import { LitElement, css, html, TemplateResult, PropertyValues } from 'lit';
-import { customElement, state, property } from "lit/decorators";
+import { customElement, state, property } from "lit/decorators.js";
 import { HomeAssistant } from 'custom-card-helpers';
 
 import { localize } from 'lovelace-timer-bar-card/src/timer-bar-entity-row';

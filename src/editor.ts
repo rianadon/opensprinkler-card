@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/camelcase */
 import { LitElement, html, TemplateResult, CSSResultGroup, css } from 'lit';
-import { customElement, state, property } from "lit/decorators";
+import { customElement, state, property } from "lit/decorators.js";
 import { HomeAssistant, fireEvent, LovelaceCardEditor } from 'custom-card-helpers';
 
 import { OpensprinklerCardConfig } from './types';

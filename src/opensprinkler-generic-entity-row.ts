@@ -7,9 +7,9 @@
 import { mdiDotsVertical } from "@mdi/js";
 import { css, CSSResultGroup, html, LitElement,
          PropertyValues, TemplateResult } from "lit";
-import { property } from "lit/decorators";
-import { classMap } from "lit/directives/class-map";
-import { ifDefined } from "lit/directives/if-defined";
+import { property } from "lit/decorators.js";
+import { classMap } from "lit/directives/class-map.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { fireEvent, HomeAssistant, computeRTL } from "custom-card-helpers";
 
 class OpensprinklerGenericEntityRow extends LitElement {
