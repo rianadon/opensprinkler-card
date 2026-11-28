@@ -138,3 +138,22 @@ test('Extra entities render a station control that runs the station', async (t) 
         ],
     ])
 })
+
+test('Moving the card in the DOM keeps one row per entity without errors', async (t) => {
+    const { page, card } = await openCard(browser, entities(), {
+        extra_entities: ['sensor.rain_delay_stop_time'],
+    })
+    const errors: Error[] = []
+    page.on('pageerror', (e) => errors.push(e))
+    const state = card.locator('.extras opensprinkler-state')
+    await waitForText(state, (s) => s.includes('rain_delay_stop_time'))
+    // Re-attach twice in a row (as dashboards and mod-card do), the second time before the first has settled
+    await page.evaluate(() => {
+        const card = (window as any).card
+        document.body.append(card)
+        document.body.append(card)
+    })
+    await new Promise((r) => setTimeout(r, 200))
+    t.is(await state.evaluate((s) => s.childElementCount), 1)
+    t.deepEqual(errors, [])
+})

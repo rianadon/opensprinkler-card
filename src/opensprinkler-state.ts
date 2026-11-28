@@ -8,16 +8,16 @@ export class OpensprinklerState extends HTMLElement {
   private _config?: EntityConfig;
   private _hass?: HomeAssistant;
 
+  // Runs again whenever the card is moved in the DOM, possibly while an earlier call is still awaiting. Create
+  // the row only once and keep it (it is detached along with this element, so there's nothing to remove).
   async connectedCallback() {
+    if (this.element) return;
     const helpers = await (window as any).loadCardHelpers();
+    if (this.element) return;
     this.element = helpers.createRowElement(this._config);
 
     this.element.hass = this._hass;
     this.appendChild(this.element);
-  }
-
-  disconnectedCallback() {
-    this.removeChild(this.element);
   }
 
   set hass(hass: HomeAssistant) {
@@ -27,7 +27,8 @@ export class OpensprinklerState extends HTMLElement {
 
   set config(config: EntityConfig) {
     this._config = config;
-    if (this.element) this.element.setConfig(config);
+    // the row may not be upgraded yet (it is lazy-loaded); it was created with this config anyway
+    if (this.element?.setConfig) this.element.setConfig(config);
   }
 }
 

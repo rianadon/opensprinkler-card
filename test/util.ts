@@ -53,9 +53,9 @@ function mockHomeAssistant({ states, config }: { states: object; config: object 
     // The card finds the device's entities in the entity registry
     const list = async () =>
         Object.keys(states).map((entity_id) => ({ entity_id, device_id: 'os' }))
-    const connection = { sendMessagePromise: list, addEventListener() {} }
+    const connection = { sendMessagePromise: list, addEventListener() {}, removeEventListener() {} }
     const base = {
-        connection: { ...connection, subscribeEvents: async () => {} },
+        connection: { ...connection, subscribeEvents: async () => () => {} },
         locale: { language: 'en', number_format: 'language', time_format: 'language' },
         localize: (key: string) => key,
         translationMetadata: { translations: {} },
