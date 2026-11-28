@@ -21,10 +21,5 @@ export default [
       inlineDynamicImports: true,
     },
     plugins: [...plugins],
-    onwarn(warning, warn) {
-      // @formatjs/intl-utils' compiled helpers test `this` at the top level, which is undefined in ES modules anyway
-      if (warning.code === "THIS_IS_UNDEFINED" && warning.id?.includes("@formatjs/intl-utils")) return;
-      warn(warning);
-    },
   },
 ];

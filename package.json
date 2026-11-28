@@ -14,7 +14,6 @@
   "repository": "git@github.com:rianadon/opensprinkler-card.git",
   "license": "Apache-2.0",
   "dependencies": {
-    "@formatjs/intl-utils": "^3.8.4",
     "@mdi/js": "^7.4.47",
     "custom-card-helpers": "1.8.0",
     "home-assistant-js-websocket": "^5.12.0",

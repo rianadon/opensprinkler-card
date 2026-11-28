@@ -1,52 +1,17 @@
-//REF: https://github.com/custom-cards/custom-card-helpers/blob/master/src/datetime/relative_time.ts
-//REF: https://github.com/home-assistant/frontend/blob/dev/src/common/datetime/relative_time.ts
+// Each unit is used until the difference reaches the next one (Moment.js's thresholds):
+// [unit, seconds in the unit, largest number of the unit to show]
+const UNITS: [Intl.RelativeTimeFormatUnit, number, number][] = [
+  ["second", 1, 45],
+  ["minute", 60, 45],
+  ["hour", 3600, 22],
+  ["day", 86400, 26],
+  ["month", 2629746, 11], // average month
+  ["year", 31556952, Infinity],
+];
 
-import { selectUnit } from "@formatjs/intl-utils";
-
-// REF: https://github.com/custom-cards/custom-card-helpers/blob/master/src/types.ts
-// REF: https://github.com/home-assistant/frontend/blob/dev/src/data/translation.ts
-enum NumberFormat {
-    language = "language",
-    system = "system",
-    comma_decimal = "comma_decimal",
-    decimal_comma = "decimal_comma",
-    space_comma = "space_comma",
-    none = "none",
-}
-
-export enum TimeFormat {
-    language = "language",
-    system = "system",
-    am_pm = "12",
-    twenty_four = "24",
-}
-
-interface MinBarFrontendLocaleData {
-    language: string;
-}
-
- const formatRelTimeMem =
-  (locale: MinBarFrontendLocaleData) =>
-    new Intl.RelativeTimeFormat(locale.language, { numeric: "auto" });
-
-/**
- * Calculate a string representing a date object as relative time from now.
- *
- * Example output: 5 minutes ago, in 3 days.
- */
- export const relativeTime = (
-  from: Date,
-  locale: MinBarFrontendLocaleData,
-  to?: Date,
-  includeTense = true
-): string => {
-  const diff = selectUnit(from, to);
-  if (includeTense) {
-    return formatRelTimeMem(locale).format(diff.value, diff.unit);
-  }
-  return Intl.NumberFormat(locale.language, {
-    style: "unit",
-    unit: diff.unit,
-    unitDisplay: "long",
-  }).format(Math.abs(diff.value));
+/** A date as relative time from now in the given language, e.g. "in 5 hours", "tomorrow", "2 hours ago" */
+export const relativeTime = (from: Date, locale: { language: string }, to = new Date()): string => {
+  const secs = (from.getTime() - to.getTime()) / 1000;
+  const [unit, size] = UNITS.find(([, size, max]) => Math.abs(secs) / size < max)!;
+  return new Intl.RelativeTimeFormat(locale.language, { numeric: "auto" }).format(Math.round(secs / size), unit);
 };
