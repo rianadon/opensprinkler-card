@@ -171,7 +171,7 @@ export class OpensprinklerCard extends LitElement {
     if (!this.entities || !this.hass) return [];
     const entities = this.entities.filter(e => {
       const state = this.hass!.states[e.entity_id];
-      if (!state) return;
+      if (!state || state.attributes.restored) return;
       return e.device_id === this.config.device && predicate(state);
     });
     return entities.map(e => this.hass!.states[e.entity_id]);

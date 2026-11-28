@@ -100,6 +100,28 @@ test('Popup lists stations and programs', async (t) => {
     }
 })
 
+test('Popup leaves out entities of deleted programs and stations', async (t) => {
+    // Home Assistant keeps registry entries the integration no longer provides as unavailable, restored states
+    const orphan = (entity_id: string) => ({
+        entity_id,
+        state: 'unavailable',
+        attributes: { friendly_name: entity_id, restored: true },
+    })
+    const { page, card } = await openCard(browser, [
+        ...entities(),
+        orphan('text.old_program_name'),
+        orphan('time.old_program_start_time_0'),
+        orphan('sensor.old_zone_station_status'),
+    ])
+    await card.locator('opensprinkler-generic-entity-row .more-info').first().dispatchEvent('click')
+    const popup = page.locator('opensprinkler-more-info-dialog')
+    const text = await waitForText(popup, (s) => s.includes('Programs'))
+    t.true(text.includes('Morning'))
+    for (const id of ['old_program_name', 'old_program_start_time_0', 'old_zone_station_status']) {
+        t.false(text.includes(id), `popup leaves out ${id}`)
+    }
+})
+
 test('Extra entities render a station control that runs the station', async (t) => {
     const { card, serviceCalls } = await openCard(browser, entities(), {
         extra_entities: ['Controls', 'sensor.front_lawn_station_status'],
