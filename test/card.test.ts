@@ -169,3 +169,32 @@ test('Master station shows its state but no run button', async (t) => {
     t.is(await pump.locator('.button, mwc-circular-progress').count(), 0)
     t.is(await lawn.locator('.button').count(), 1)
 })
+
+test('Disabled program says Disabled and can still be run; disabled station cannot', async (t) => {
+    const disabled = (entities: MockEntity[]) =>
+        entities.map((e) => (e.entity_id.endsWith('_enabled') ? { ...e, state: 'off' } : e))
+    const { card, serviceCalls } = await openCard(
+        browser,
+        entities([disabled(program(1, 'Kurz')), program(2, 'Lang'), disabled(station(3, 'Hedge'))]),
+        {
+            extra_entities: [
+                'binary_sensor.kurz_program_running',
+                'binary_sensor.lang_program_running',
+                'sensor.hedge_station_status',
+            ],
+        },
+    )
+    const [kurz, lang, hedge] = await card.locator('.extras opensprinkler-control').all()
+    t.regex(await deepText(kurz), /^Kurz Disabled$/)
+    t.regex(await deepText(lang), /^Lang Off$/)
+    t.regex(await deepText(hedge), /^Hedge Disabled$/)
+
+    const isDisabled = (row: Locator) => row.locator('.button').evaluate((b: any) => !!b.disabled)
+    t.false(await isDisabled(kurz))
+    t.true(await isDisabled(hedge))
+
+    await kurz.locator('.button').dispatchEvent('click')
+    t.deepEqual(await serviceCalls(), [
+        ['opensprinkler', 'run', { entity_id: 'binary_sensor.kurz_program_running' }],
+    ])
+})
