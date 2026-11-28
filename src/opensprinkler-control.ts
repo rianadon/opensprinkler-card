@@ -47,7 +47,7 @@ export class OpensprinklerControl extends LitElement {
 
     return html`<opensprinkler-generic-entity-row .config=${config} .hass=${this.hass} .stateObj=${this.entity}>
       ${this._state(enabled)}
-      ${loading ? html`<mwc-circular-progress indeterminate density="-4"></mwc-circular-progress>`
+      ${this.entity.attributes.is_master ? '' : loading ? html`<mwc-circular-progress indeterminate density="-4"></mwc-circular-progress>`
       : html`<mwc-icon-button label="Run station" class="button" @click=${() => this._toggleEntity(this.entity)} .disabled=${!enabled}>
         <ha-svg-icon .path=${this._toggleIcon()}></ha-svg-icon>
       </mwc-icon-button>`}
@@ -59,6 +59,7 @@ export class OpensprinklerControl extends LitElement {
     if (isStation(this.entity)) {
       if (this.entity.state === 'idle' && !enabled) return 'Disabled';
       if (this.entity.state === 'once_program') return 'Once Program';
+      if (this.entity.state === 'master_engaged') return 'Master Engaged';
       return localize(this.hass, this.entity.state, this.entity);
     }
     if (isProgram(this.entity)) {

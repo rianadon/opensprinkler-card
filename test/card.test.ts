@@ -157,3 +157,15 @@ test('Moving the card in the DOM keeps one row per entity without errors', async
     t.is(await state.evaluate((s) => s.childElementCount), 1)
     t.deepEqual(errors, [])
 })
+
+test('Master station shows its state but no run button', async (t) => {
+    const { card } = await openCard(
+        browser,
+        entities([station(7, 'Pump', 'master_engaged', { is_master: true })]),
+        { extra_entities: ['sensor.pump_station_status', 'sensor.front_lawn_station_status'] },
+    )
+    const [pump, lawn] = await card.locator('.extras opensprinkler-control').all()
+    t.regex(await deepText(pump), /^Pump Master Engaged$/)
+    t.is(await pump.locator('.button, mwc-circular-progress').count(), 0)
+    t.is(await lawn.locator('.button').count(), 1)
+})
