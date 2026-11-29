@@ -82,8 +82,7 @@ test('Rain delay is shown in the header', async (t) => {
 
 test('Popup lists stations and programs', async (t) => {
     const { page, card } = await openCard(browser, entities())
-    // The dots are an mwc-icon-button, which is undefined (and has no size) outside Home Assistant
-    await card.locator('opensprinkler-generic-entity-row .more-info').first().dispatchEvent('click')
+    await card.locator('opensprinkler-generic-entity-row .more-info').first().click()
     const popup = page.locator('opensprinkler-more-info-dialog')
     const text = await waitForText(popup, (s) => s.includes('Programs'))
     for (const s of ['Stations', 'Front Lawn', 'Arbor Drip', 'Back Yard', 'Programs', 'Morning']) {
@@ -104,7 +103,7 @@ test('Popup leaves out entities of deleted programs and stations', async (t) => 
         orphan('time.old_program_start_time_0'),
         orphan('sensor.old_zone_station_status'),
     ])
-    await card.locator('opensprinkler-generic-entity-row .more-info').first().dispatchEvent('click')
+    await card.locator('opensprinkler-generic-entity-row .more-info').first().click()
     const popup = page.locator('opensprinkler-more-info-dialog')
     const text = await waitForText(popup, (s) => s.includes('Programs'))
     t.true(text.includes('Morning'))
@@ -120,12 +119,12 @@ test('Extra entities render a station control that runs the station', async (t) 
     const extras = card.locator('.extras')
     t.regex(await deepText(extras), /^Controls Front Lawn/)
 
-    await extras.locator('opensprinkler-control .button').dispatchEvent('click')
+    await extras.locator('opensprinkler-control .button').click()
     t.deepEqual(await serviceCalls(), [
         [
             'opensprinkler',
             'run',
-            { entity_id: 'sensor.front_lawn_station_status', run_seconds: undefined },
+            { entity_id: 'sensor.front_lawn_station_status' },
         ],
     ])
 })
@@ -139,7 +138,7 @@ test('Extra entities take a name and icon', async (t) => {
         ],
     })
     const extras = card.locator('.extras')
-    t.regex(await waitForText(extras, (s) => s.includes('Delay')), /^Lawn .* Yard OS back .* Delay$/)
+    t.regex(await waitForText(extras, (s) => s.includes('Delay')), /^Lawn .* Yard OS back .* Delay Unknown$/)
     t.is(await extras.locator('state-badge').first().evaluate((b: any) => b.overrideIcon), 'mdi:grass')
 })
 
@@ -150,12 +149,11 @@ test('Moving the card in the DOM keeps one row per entity without errors', async
     const errors: Error[] = []
     page.on('pageerror', (e) => errors.push(e))
     const state = card.locator('.extras opensprinkler-state')
-    await waitForText(state, (s) => s.includes('rain_delay_stop_time'))
+    await waitForText(state, (s) => s.includes('Unknown'))
     // Re-attach twice in a row (as dashboards and mod-card do), the second time before the first has settled
-    await page.evaluate(() => {
-        const card = (window as any).card
-        document.body.append(card)
-        document.body.append(card)
+    await card.evaluate((card) => {
+        card.parentNode!.append(card)
+        card.parentNode!.append(card)
     })
     await new Promise((r) => setTimeout(r, 200))
     t.is(await state.evaluate((s) => s.childElementCount), 1)
@@ -197,7 +195,7 @@ test('Disabled program says Disabled and can still be run; disabled station cann
     t.false(await isDisabled(kurz))
     t.true(await isDisabled(hedge))
 
-    await kurz.locator('.button').dispatchEvent('click')
+    await kurz.locator('.button').click()
     t.deepEqual(await serviceCalls(), [
         ['opensprinkler', 'run', { entity_id: 'binary_sensor.kurz_program_running' }],
     ])

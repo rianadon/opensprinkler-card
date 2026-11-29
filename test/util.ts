@@ -1,105 +1,92 @@
-import { readFileSync } from 'fs'
 import * as playwright from 'playwright'
-import type { Browser, Locator } from 'playwright'
+import type { Browser, Locator, WebSocketRoute } from 'playwright'
+import { FRONTEND, INDEX } from './frontend.ts'
 
-// The card is tested without Home Assistant: an empty page loads the built card and gives it a mock
-// `hass`. Home Assistant's own elements (ha-card, ha-dialog, ...) stay undefined, which is fine.
-const CARD = readFileSync(import.meta.dirname + '/../dist/opensprinkler-card.js', 'utf-8')
-const PAGE = `<script type="module">${CARD}</script>`
+const VERSION = '2026.12.0'
 
 // Entities with the ids and attributes the hass-opensprinkler integration gives them
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_')
-function entity(entity_id: string, state: string, attributes: Record<string, unknown> = {}) {
-    return { entity_id, state, attributes: { friendly_name: entity_id, ...attributes } }
-}
+const entity = (entity_id: string, state: string, attributes = {}) => ({ entity_id, state, attributes: { friendly_name: entity_id, ...attributes } as Record<string, unknown> })
 export type MockEntity = ReturnType<typeof entity>
-function os(opensprinkler_type: string, index: number, name: string, extra = {}) {
-    return { opensprinkler_type, index, name, ...extra }
-}
-export const station = (index: number, name: string, state = 'idle', extra = {}) => [
-    entity(`sensor.${slug(name)}_station_status`, state, os('station', index, name, extra)),
-    entity(`switch.${slug(name)}_station_enabled`, 'on', os('station', index, name)),
-]
+const os = (opensprinkler_type: string, index: number, name: string, extra = {}) => ({ opensprinkler_type, index, name, ...extra })
+/** A station's or program's main entity, plus the switch that enables it */
+const enabled = (type: string, index: number, name: string, main: MockEntity) =>
+    [main, entity(`switch.${slug(name)}_${type}_enabled`, 'on', os(type, index, name))]
+export const station = (index: number, name: string, state = 'idle', extra = {}) =>
+    enabled('station', index, name, entity(`sensor.${slug(name)}_station_status`, state, os('station', index, name, extra)))
 export const stationRunning = (index: number, name: string, state = 'on') =>
     entity(`binary_sensor.${slug(name)}_station_running`, state, os('station', index, name, { device_class: 'running' }))
-export const program = (index: number, name: string, state = 'off') => [
-    entity(`binary_sensor.${slug(name)}_program_running`, state, os('program', index, name)),
-    entity(`switch.${slug(name)}_program_enabled`, 'on', os('program', index, name)),
-]
+export const program = (index: number, name: string, state = 'off') =>
+    enabled('program', index, name, entity(`binary_sensor.${slug(name)}_program_running`, state, os('program', index, name)))
 export const controller = (rainDelayStop?: Date) => [
     entity('switch.opensprinkler_enabled', 'on', os('controller', 0, 'Controller')),
     entity('binary_sensor.rain_delay_active', rainDelayStop ? 'on' : 'off'),
     entity('sensor.rain_delay_stop_time', rainDelayStop?.toISOString() ?? 'unknown'),
 ]
-
+/** A controller with three idle stations and a program; `overrides` replace entities with the same id */
+export const entities = (overrides: MockEntity[][] = []): MockEntity[] => {
+    const all = [...controller(), ...station(0, 'Front Lawn'), ...station(1, 'Arbor Drip'), ...station(2, 'Back Yard'), ...program(0, 'Morning')]
+    return [...new Map([...all, ...overrides.flat()].map((e) => [e.entity_id, e])).values()]
+}
 /** Attributes of a station that starts now and runs for `seconds` (99 = manual, 254 = run once) */
-export const running = (running_program_id: number, seconds: number) => ({
-    running_program_id,
-    start_time: new Date().toISOString(),
-    end_time: new Date(Date.now() + seconds * 1000).toISOString(),
-})
+export const running = (running_program_id: number, seconds: number) => ({ running_program_id,
+    start_time: new Date().toISOString(), end_time: new Date(Date.now() + seconds * 1000).toISOString() })
 
 /** Launches the browser named by the BROWSER environment variable (default firefox) */
-export const launchBrowser = (): Promise<Browser> =>
-    (playwright as any)[process.env.BROWSER || 'firefox'].launch()
+export const launchBrowser = (): Promise<Browser> => (playwright as any)[process.env.BROWSER || 'firefox'].launch()
 
-/** Runs in the page: mocks what Home Assistant's frontend gives the card, then adds the card */
-function mockHomeAssistant({ states, config }: { states: object; config: object }) {
-    const w = window as any
-    w.calls = []
-    // The timer bars attach their click handlers through Home Assistant's action-handler element
-    document.body.append(Object.assign(document.createElement('action-handler'), { bind() {} }))
-    // The popup shows the controller's entities as Home Assistant entity rows
-    const row = (c: any) => Object.assign(document.createElement('div'), { textContent: c.name ?? c.entity })
-    w.loadCardHelpers = async () => ({ createRowElement: row })
-    // The card finds the device's entities in the entity registry
-    const list = async () =>
-        Object.keys(states).map((entity_id) => ({ entity_id, device_id: 'os' }))
-    const connection = { sendMessagePromise: list, addEventListener() {}, removeEventListener() {} }
-    const base = {
-        connection: { ...connection, subscribeEvents: async () => () => {} },
-        locale: { language: 'en', number_format: 'language', time_format: 'language' },
-        localize: (key: string) => key,
-        translationMetadata: { translations: {} },
-        callService: (...call: any[]) => w.calls.push(call),
-        // Home Assistant 2026.4+ composes names from parts; every entity here is on the device "Yard OS"
-        config: { version: '2026.4.0' },
-        formatEntityName: (s: any, name: any) =>
-            [name ?? { type: 'entity' }].flat().map((p: any) =>
-                p.type === 'device' ? 'Yard OS' : p.type === 'text' ? p.text : s.attributes.friendly_name).join(' '),
-    }
-    // Home Assistant passes a new hass object on every change, keeping the state objects that didn't change
-    w.setStates = (states: Record<string, object>) => {
-        const old = w.card.hass?.states ?? {}
-        const same = (id: string) => JSON.stringify(old[id]) === JSON.stringify(states[id])
-        w.card.hass = { ...base, states: Object.fromEntries(Object.keys(states).map((id) => [id, same(id) ? old[id] : states[id]])) }
-    }
-    document.body.append((w.card = document.createElement('opensprinkler-card')))
-    w.card.setConfig({ type: 'custom:opensprinkler-card', device: 'os', ...config })
-    w.setStates(states)
-}
-
-/** Opens a page with the card for the mock device, with `config` added to the card's config */
+/** Opens the frontend on a dashboard with the card for the mock device, with `config` added to the card's config */
 export async function openCard(browser: Browser, entities: MockEntity[], config = {}) {
-    const page = await browser.newPage()
-    // Serve the card from a fake origin (it uses storage, which a blank page doesn't allow)
-    await page.route('**', (r) => r.fulfill({ body: PAGE, contentType: 'text/html' }))
-    await page.goto('http://card.test/')
-    const states = Object.fromEntries(entities.map((e) => [e.entity_id, e]))
-    await page.evaluate(mockHomeAssistant, { states, config })
+    const page = await browser.newPage({ serviceWorkers: 'block' })
+    const ids = entities.map((e) => e.entity_id), calls: unknown[][] = []
+    let ws: WebSocketRoute, sub = 0 // Subscriptions get a first event (saved settings, all states) after their result
+    const send = (m: object) => ws.send(JSON.stringify(m))
+    const event = (id: number, event: object) => void setTimeout(() => send({ id, type: 'event', event }))
+    // The answers of Home Assistant 2026.12 to the frontend's websocket messages
+    const results: Record<string, (m: any) => unknown> = {
+        'auth/current_user': () => ({ id: 'user', name: 'Test', credentials: [], mfa_modules: [] }),
+        get_config: () => ({ version: VERSION, components: ['lovelace'], language: 'en', time_zone: 'UTC', state: 'RUNNING' }),
+        get_services: () => ({}),
+        get_panels: () => ({ lovelace: { component_name: 'lovelace', url_path: 'lovelace', config: { mode: 'storage' } } }),
+        'lovelace/info': () => ({ resource_mode: 'storage' }),
+        'lovelace/config': () => ({ views: [{ cards: [{ type: 'custom:opensprinkler-card', device: 'os', ...config }] }] }),
+        'config/device_registry/list': () => [{ id: 'os', name: 'Yard OS' }],
+        'config/entity_registry/list': () => ids.map((entity_id) => ({ entity_id, device_id: 'os' })),
+        'config/entity_registry/list_for_display': () => ({ entity_categories: {}, entities: ids.map((ei) => ({ ei, di: 'os' })) }),
+        'recorder/info': () => ({ migration_in_progress: false }),
+        'frontend/get_translations': () => ({ resources: {} }),
+        call_service: (m) => (calls.push([m.domain, m.service, m.service_data]), { context: { id: 'call' } }),
+        'frontend/subscribe_user_data': (m) => event(m.id, { value: null }),
+        'frontend/subscribe_system_data': (m) => event(m.id, { value: { default_panel: 'lovelace' } }),
+        subscribe_entities: (m) => event((sub = m.id), { a: Object.fromEntries(entities.map((e) =>
+            [e.entity_id, { s: e.state, a: e.attributes, lc: Date.now() / 1000 }])) }),
+    }
+    await page.routeWebSocket('ws://hass.test/api/websocket', (route) => {
+        ;(ws = route).onMessage((raw) => {
+            const m = JSON.parse(raw as string)
+            if (m.type === 'auth') return send({ type: 'auth_ok', ha_version: VERSION })
+            send({ id: m.id, type: 'result', success: true, result: results[m.type]?.(m) ?? (/\/(list|resources)$/.test(m.type) ? [] : null) })
+        })
+        send({ type: 'auth_required', ha_version: VERSION })
+    })
+    // Files of the frontend and card, and the page for every other path
+    await page.route('http://hass.test/**', (r) => {
+        const path = new URL(r.request().url()).pathname
+        const file = path === '/local/opensprinkler-card.js' ? import.meta.dirname + '/../dist/opensprinkler-card.js' : FRONTEND + path
+        r.fulfill({ path: file }).catch(() => r.fulfill(path.includes('.') ? { status: 404 } : { body: INDEX, contentType: 'text/html' }))
+    })
+    // The tokens the frontend saves after logging in
+    await page.addInitScript(() => localStorage.hassTokens = JSON.stringify({ hassUrl: location.origin, clientId: location.origin + '/',
+        access_token: 'mock', refresh_token: 'mock', expires: Date.now() + 1e9 }))
+    await page.goto('http://hass.test/lovelace/0')
     const card = page.locator('opensprinkler-card')
     await card.locator('opensprinkler-generic-entity-row').first().waitFor()
     return {
-        page,
-        card,
-        /** Sets an entity's state, merging `attributes` into its current ones */
-        setState(id: string, state: string, attributes = {}) {
-            const old = states[id]
-            states[id] = { ...old, state, attributes: { ...old.attributes, ...attributes } }
-            return page.evaluate((s) => (window as any).setStates(s), states)
-        },
-        /** The services the card called, as [domain, service, data] */
-        serviceCalls: () => page.evaluate(() => (window as any).calls),
+        page, card,
+        /** Sets an entity's state, merging `attributes` into its current ones, the way Home Assistant sends a change */
+        setState: async (id: string, s: string, a = {}) => event(sub, { c: { [id]: { '+': { s, a, lu: Date.now() / 1000 } } } }),
+        /** The services the card called, as [domain, service, data] (waiting a little for the first one) */
+        serviceCalls: async () => (await until(() => calls.length > 0), calls),
     }
 }
 
@@ -109,28 +96,15 @@ function textOf(n: any): string {
     const children = n.shadowRoot ? [n.shadowRoot] : (n.assignedNodes?.() ?? n.childNodes)
     return [...children].map(textOf).join(' ')
 }
-export const deepText = async (loc: Locator) =>
-    (await loc.evaluate(textOf)).replace(/\s+/g, ' ').trim()
+export const deepText = async (loc: Locator) => (await loc.evaluate(textOf)).replace(/\s+/g, ' ').trim()
 
-/** Waits until the deep text of `loc` satisfies `pred` (the card renders asynchronously) */
-export async function waitForText(loc: Locator, pred: (text: string) => boolean) {
-    for (let i = 0; i < 100 && !pred(await deepText(loc)); i++)
-        await new Promise((r) => setTimeout(r, 50))
-    return deepText(loc)
+/** Waits up to 5 seconds for `done` (the card and frontend update asynchronously) */
+async function until(done: () => boolean | Promise<boolean>) {
+    for (let i = 0; i < 100 && !(await done()); i++) await new Promise((r) => setTimeout(r, 50))
 }
-
-/** A controller with three idle stations and a program; `overrides` replace entities with the same id */
-export const entities = (overrides: MockEntity[][] = []): MockEntity[] => {
-    const all = [
-        ...controller(),
-        ...station(0, 'Front Lawn'),
-        ...station(1, 'Arbor Drip'),
-        ...station(2, 'Back Yard'),
-        ...program(0, 'Morning'),
-        ...overrides.flat(),
-    ]
-    return [...new Map(all.map((e) => [e.entity_id, e])).values()]
-}
+/** Waits until the deep text of `loc` satisfies `pred` */
+export const waitForText = async (loc: Locator, pred: (text: string) => boolean) =>
+    (await until(async () => pred(await deepText(loc))), deepText(loc))
 
 /** Text of each timer bar (running or waiting station) in the card */
 export const barTexts = async (card: Locator) =>

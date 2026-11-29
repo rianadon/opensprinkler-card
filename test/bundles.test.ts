@@ -15,7 +15,7 @@ test('Station running only through a bundle shows as Bundled in the card and pop
         [stationRunning(1, 'Arbor Drip')],
     ]))
     t.regex(await deepText(card), /Front Lawn \d+:\d\d Arbor Drip Bundled$/)
-    await card.locator('opensprinkler-generic-entity-row .more-info').first().dispatchEvent('click')
+    await card.locator('opensprinkler-generic-entity-row .more-info').first().click()
     const drip = page.locator('opensprinkler-more-info-dialog opensprinkler-control').filter({ hasText: 'Arbor Drip' })
     t.is(await deepText(drip), 'Arbor Drip Bundled')
 

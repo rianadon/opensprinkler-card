@@ -26,6 +26,12 @@ jobs:
       - name: Install NPM Dependencies
         run: npm ci
 
+      # The tests download Home Assistant's frontend into node_modules/.cache (after npm ci, which empties it)
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/hass-frontend-*
+          key: hass-frontend-${{ hashFiles('test/frontend.ts') }}
+
       - name: Install playwright
         run: npx playwright install --with-deps firefox chromium
 
