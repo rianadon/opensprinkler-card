@@ -72,7 +72,7 @@ export class OpensprinklerCard extends LitElement {
           active_disabled: 'mdi:timer-off',
           idle: 'mdi:timer-outline',
           idle_disabled: 'mdi:timer-off-outline',
-          ...config.icons?.station,
+          ...config.icons?.program,
         }
       }
     };
