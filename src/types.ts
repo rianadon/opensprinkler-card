@@ -38,6 +38,7 @@ export interface OpensprinklerCardConfig {
   input_number?: EntityConfig;
   hide_dots?: boolean;
   hide_disabled?: boolean;
+  state_color?: boolean;
   card_line_height?: LineHeight;
   timer_line_height?: LineHeight;
   popup_line_height?: LineHeight;

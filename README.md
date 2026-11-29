@@ -23,6 +23,7 @@ OpenSprinkler Card is available from [HACS][hacs] (search for "opensprinkler car
 | input_number   | string | **Optional** | Configuration for run-duration-choosing entity                       |
 | hide_dots      | bool   | **Optional** | If `true`, hide the 3 dots appearing next to entities                |
 | hide_disabled  | bool   | **Optional** | If `true`, hide disabled stations and programs in the popup          |
+| state_color    | bool   | **Optional** | If `true`, colour the icons of running stations and programs         |
 | icons          | dict   | **Optional** | Icon configuration. See the [default config][config] for an example. |
 
 Finding device ids is tricky, so I recommend using the dropdown in the visual card editor to set `device` rather than YAML.

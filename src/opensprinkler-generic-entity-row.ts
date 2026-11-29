@@ -32,7 +32,7 @@ class OpensprinklerGenericEntityRow extends LitElement {
 
     return html`
       <state-badge
-        class=${classMap({ pointer })}
+        class=${classMap({ pointer, active: !!this.config.active })}
         .hass=${this.hass}
         .overrideIcon=${this.config.icon}
         .overrideImage=${this.config.image}
@@ -118,6 +118,10 @@ class OpensprinklerGenericEntityRow extends LitElement {
       }
       .pointer {
         cursor: pointer;
+      }
+      state-badge.active {
+        color: var(--state-active-color);
+        --state-icon-color: var(--state-active-color);
       }
       .more-info {
         color: var(--secondary-text-color);

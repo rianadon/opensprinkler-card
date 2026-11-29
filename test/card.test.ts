@@ -217,3 +217,21 @@ test('Disabled program says Disabled and can still be run; disabled station cann
         ['opensprinkler', 'run', { entity_id: 'binary_sensor.kurz_program_running' }],
     ])
 })
+
+test('state_color colours the icons of running stations and programs only', async (t) => {
+    const { card } = await openCard(
+        browser,
+        entities([
+            station(0, 'Front Lawn', 'manual', running(99, 600)),
+            station(2, 'Back Yard', 'waiting', running(99, 600)),
+            program(0, 'Morning', 'on'),
+        ]),
+        {
+            extra_entities: ['sensor.front_lawn_station_status', 'sensor.arbor_drip_station_status',
+                'sensor.back_yard_station_status', 'binary_sensor.morning_program_running'],
+            state_color: true,
+        },
+    )
+    const badges = card.locator('.extras opensprinkler-control state-badge')
+    t.deepEqual(await badges.evaluateAll((bs) => bs.map((b) => b.classList.contains('active'))), [true, false, false, true])
+})

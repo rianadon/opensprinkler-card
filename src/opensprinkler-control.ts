@@ -46,6 +46,7 @@ export class OpensprinklerControl extends LitElement {
       entity: this.entity.entity_id, name: this.name ?? osName(this.entity),
       icon: this.icon ?? this._icon(enabled),
       hide_dots: this.config.hide_dots,
+      active: this.config.state_color && this._on(),
     };
 
     return html`<opensprinkler-generic-entity-row .config=${config} .hass=${this.hass} .stateObj=${this.entity}>
@@ -75,15 +76,16 @@ export class OpensprinklerControl extends LitElement {
 
   private _icon(enabled: boolean) {
     if (isRunOnce(this.entity)) return this.config.icons.run_once;
-    if (isStation(this.entity)) {
-      const on = stateActivated(this.entity);
-      return this._iconFromSet(on, enabled, this.config.icons.station);
-    }
-    if (isProgram(this.entity)) {
-      const on = this.entity.state === 'on';
-      return this._iconFromSet(on, enabled, this.config.icons.program);
-    }
+    if (isStation(this.entity)) return this._iconFromSet(this._on(), enabled, this.config.icons.station);
+    if (isProgram(this.entity)) return this._iconFromSet(this._on(), enabled, this.config.icons.program);
     return;
+  }
+
+  /** Whether the station or program is running (waiting stations are not) */
+  private _on() {
+    if (isRunOnce(this.entity)) return true;
+    if (isStation(this.entity)) return stateActivated(this.entity);
+    return isProgram(this.entity) && this.entity.state === 'on';
   }
 
   private _iconFromSet(on: boolean, enabled: boolean, icons: IconSet) {
