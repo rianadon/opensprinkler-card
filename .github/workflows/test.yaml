@@ -14,9 +14,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           # Node runs the TypeScript tests by stripping types
           node-version: 24
@@ -27,7 +27,7 @@ jobs:
         run: npm ci
 
       # The tests download Home Assistant's frontend into node_modules/.cache (after npm ci, which empties it)
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: node_modules/.cache/hass-frontend-*
           key: hass-frontend-${{ hashFiles('test/frontend.ts') }}
