@@ -1,5 +1,5 @@
 import { EntityConfig } from 'custom-card-helpers';
-import { TimerBarConfig } from 'lovelace-timer-bar-card/src/types';
+import { EntityName, TimerBarConfig } from 'lovelace-timer-bar-card/src/types';
 
 export declare type HassEntity = {
   entity_id: string;
@@ -15,6 +15,9 @@ export declare type HassEntity = {
   };
 };
 
+/** An `extra_entities` item given as an object, with its own name and icon */
+export type ExtraEntityConfig = { entity: string; name?: EntityName; icon?: string };
+
 export type LineHeight = 'small' | 'medium' | 'normal';
 
 export type IconSet = {
@@ -27,11 +30,11 @@ export type IconSet = {
 // TODO Add your configuration elements here for type-checking
 export interface OpensprinklerCardConfig {
   type: string;
-  name?: string;
+  name?: EntityName;
   icon?: string;
   device?: string;
   bars?: TimerBarConfig;
-  extra_entities?: string[];
+  extra_entities?: (string | ExtraEntityConfig)[];
   input_number?: EntityConfig;
   hide_dots?: boolean;
   hide_disabled?: boolean;

@@ -47,6 +47,12 @@ test('Custom name', async (t) => {
     t.is(await deepText(card), 'Backyard Sprinklers')
 })
 
+test('Name composed from parts uses the device name', async (t) => {
+    const name = [{ type: 'device' }, { type: 'text', text: 'zones' }]
+    const { card } = await openCard(browser, entities(), { name })
+    t.is(await deepText(card), 'Yard OS zones')
+})
+
 test('Manually running station shows a timer bar', async (t) => {
     const { card, setState } = await openCard(browser, entities())
     await setState('sensor.arbor_drip_station_status', 'manual', running(99, 600))
@@ -137,6 +143,19 @@ test('Extra entities render a station control that runs the station', async (t) 
             { entity_id: 'sensor.front_lawn_station_status', run_seconds: undefined },
         ],
     ])
+})
+
+test('Extra entities take a name and icon', async (t) => {
+    const { card } = await openCard(browser, entities(), {
+        extra_entities: [
+            { entity: 'sensor.front_lawn_station_status', name: 'Lawn', icon: 'mdi:grass' },
+            { entity: 'sensor.back_yard_station_status', name: [{ type: 'device' }, { type: 'text', text: 'back' }] },
+            { entity: 'sensor.rain_delay_stop_time', name: 'Delay' },
+        ],
+    })
+    const extras = card.locator('.extras')
+    t.regex(await waitForText(extras, (s) => s.includes('Delay')), /^Lawn .* Yard OS back .* Delay$/)
+    t.is(await extras.locator('state-badge').first().evaluate((b: any) => b.overrideIcon), 'mdi:grass')
 })
 
 test('Moving the card in the DOM keeps one row per entity without errors', async (t) => {

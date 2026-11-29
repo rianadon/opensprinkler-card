@@ -18,6 +18,9 @@ export class OpensprinklerControl extends LitElement {
   @property() public controller!: string;
   @property() public entity!: HassEntity;
   @property() public config!: OpensprinklerCardConfig;
+  /** Name and icon from the entity's `extra_entities` item, if it gives them */
+  @property() public name?: string;
+  @property() public icon?: string;
 
   @state() private _loading = false;
   @state() private _stopping = false;
@@ -40,8 +43,8 @@ export class OpensprinklerControl extends LitElement {
     if (typeof enabled === 'undefined') return html`<hui-warning>Enable switch for entity not found</hui-warning>`;
 
     const config = {
-      entity: this.entity.entity_id, name: osName(this.entity),
-      icon: this._icon(enabled),
+      entity: this.entity.entity_id, name: this.name ?? osName(this.entity),
+      icon: this.icon ?? this._icon(enabled),
       hide_dots: this.config.hide_dots,
     };
 

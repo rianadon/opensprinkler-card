@@ -12,18 +12,18 @@ OpenSprinkler Card is available from [HACS][hacs] (search for "opensprinkler car
 
 ## Options
 
-| Name              | Type    | Requirement  | Description                                                          |
-| ----------------- | ------- | ------------ | -------------------------------------------------------------------- |
-| type              | string  | **Required** | `custom:opensprinkler-card`                                          |
-| device            | string  | **Required** | Device id of the OpenSprinkler in Home Assistant                     |
-| name              | string  | **Optional** | Card title (e.g. "Sprinkler")                                        |
-| icon              | string  | **Optional** | Card icon (e.g. "mdi:sprinkler-variant")                             |
-| bars              | dict    | **Optional** | Configuration for the progress bars                                  |
-| extra_entities    | array   | **Optional** | Entities to always show in the card                                  |
-| input_number      | string  | **Optional** | Configuration for run-duration-choosing entity                       |
-| hide_dots         | bool    | **Optional** | If `true`, hide the 3 dots appearing next to entities                |
-| hide_disabled     | bool    | **Optional** | If `true`, hide disabled stations and programs in the popup          |
-| icons             | dict    | **Optional** | Icon configuration. See the [default config][config] for an example. |
+| Name           | Type   | Requirement  | Description                                                          |
+|----------------|--------|--------------|----------------------------------------------------------------------|
+| type           | string | **Required** | `custom:opensprinkler-card`                                          |
+| device         | string | **Required** | Device id of the OpenSprinkler in Home Assistant                     |
+| name           | string | **Optional** | Card title (e.g. "Sprinkler") or [name parts]                       |
+| icon           | string | **Optional** | Card icon (e.g. "mdi:sprinkler-variant")                             |
+| bars           | dict   | **Optional** | Configuration for the progress bars                                  |
+| extra_entities | array  | **Optional** | Entities to always show in the card                                  |
+| input_number   | string | **Optional** | Configuration for run-duration-choosing entity                       |
+| hide_dots      | bool   | **Optional** | If `true`, hide the 3 dots appearing next to entities                |
+| hide_disabled  | bool   | **Optional** | If `true`, hide disabled stations and programs in the popup          |
+| icons          | dict   | **Optional** | Icon configuration. See the [default config][config] for an example. |
 
 Finding device ids is tricky, so I recommend using the dropdown in the visual card editor to set `device` rather than YAML.
 
@@ -108,6 +108,18 @@ extra_entities:
 
 </td> </tr> </table>
 
+Extra entities can be further customized by replacing the entity name with a combination of `entity`, `name`, and `icon`. `name` is either a name of your choice or several [name parts] (HA 2026.4 or newer), like so:
+
+```yaml
+extra_entities:
+  - entity: sensor.backyard_temp
+    icon: mdi:thermometer
+    name:
+      - type: device
+      - type: text
+        text: temperature
+```
+
 ## Progress bar customization
 
 The OpenSprinkler card depends on the [Timer Bar Card](https://github.com/rianadon/timer-bar-card) for rendering progress bars. You can use Timer Bar customization options inside the OpenSprinkler card by inserting your configurations under the `bars` option. You'll need to switch to the code (YAML) editor to use these options. Fields under the [Customization](https://github.com/rianadon/timer-bar-card#customization) section are supported. For an example:
@@ -156,3 +168,4 @@ You may find some details, such as loading icons, the run-once program entry, an
 [hacs]: https://hacs.xyz/
 [release]: https://github.com/rianadon/opensprinkler-card/releases
 [config]: https://github.com/rianadon/opensprinkler-card/blob/main/CONFIGURATION.md
+[name parts]: https://www.home-assistant.io/dashboards/naming/

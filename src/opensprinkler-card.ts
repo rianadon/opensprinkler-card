@@ -1,19 +1,20 @@
 import { LitElement, css, html, TemplateResult } from 'lit';
 import { customElement, state, property } from "lit/decorators.js";
-import { HomeAssistant, LovelaceCardEditor } from 'custom-card-helpers';
+import { EntityConfig, HomeAssistant, LovelaceCardEditor } from 'custom-card-helpers';
 import { PropertyValues } from 'lit-element';
 import { UnsubscribeFunc } from 'home-assistant-js-websocket';
 
 import { fillConfig, TimerBarEntityRow } from 'lovelace-timer-bar-card/src/timer-bar-entity-row';
 import { EntityRegistryEntry, subscribeEntityRegistry } from './ha_entity_registry';
-import { OpensprinklerCardConfig, HassEntity } from './types';
+import { OpensprinklerCardConfig, HassEntity, ExtraEntityConfig } from './types';
+import { computeEntityName, haveEntityNamesChanged } from 'lovelace-timer-bar-card/src/helpers';
 import { styles } from './styles';
 import "./editor";
 import "./opensprinkler-generic-entity-row";
 import "./opensprinkler-more-info-dialog";
 import "./opensprinkler-control";
 import { MoreInfoDialog } from './opensprinkler-more-info-dialog';
-import { EntitiesFunc, hasManual, hasRainDelayActive, hasRunOnce, isPlayPausable, isProgram, isRainDelayStopTime, isStation, lineHeight, osName, stateActivated, stateWaiting } from './helpers';
+import { EntitiesFunc, hasManual, hasRainDelayActive, hasRunOnce, isController, isPlayPausable, isProgram, isRainDelayStopTime, isStation, lineHeight, osName, stateActivated, stateWaiting } from './helpers';
 import { renderState } from './opensprinkler-state';
 import { styleMap } from 'lit/directives/style-map.js';
 import { relativeTime } from './relative_time';
@@ -82,7 +83,7 @@ export class OpensprinklerCard extends LitElement {
     if (this.config.input_number && !this.config.input_number.entity) return html`<hui-warning>input_number.entity must be defined</hui-warning>`;
     if (!this.entities) return html``;
 
-    const config = { name: this.config.name, icon: this.config.icon, title: true };
+    const config = { name: computeEntityName(this.hass, this._matchingEntities(isController)[0], this.config.name), icon: this.config.icon, title: true };
     const entities = this._statusEntities();
     const style = styleMap({
       '--opensprinkler-line-height': lineHeight(this.config.card_line_height),
@@ -119,6 +120,7 @@ export class OpensprinklerCard extends LitElement {
 
     const oldHass = changedProps.get('hass') as HomeAssistant | undefined;
     if (!oldHass) return true;
+    if (haveEntityNamesChanged(oldHass, this.hass!)) return true;
 
     for (const entity of this._matchingEntities(() => true)) {
       if (oldHass.states[entity.entity_id] !== entity) return true;
@@ -196,13 +198,15 @@ export class OpensprinklerCard extends LitElement {
 
   private _renderExtraEntities() {
     if (!this.config.extra_entities) return '';
-    return this.config.extra_entities.map(e => {
-      if (!e.includes('.')) return html`<div role="heading" class="header">${e}</div>`;
+    return this.config.extra_entities.map(item => {
+      if (typeof item === 'string' && !item.includes('.')) return html`<div role="heading" class="header">${item}</div>`;
+      const { entity: e, name, icon } = typeof item === 'string' ? { entity: item } as ExtraEntityConfig : item;
       if (!this.hass!.states[e]) return html`<hui-warning>Entity ${e} not found</hui-warning>`;
-      if (!isPlayPausable(this.hass!.states[e])) return renderState(e, this.hass!);
+      if (!isPlayPausable(this.hass!.states[e])) return renderState(item as EntityConfig, this.hass!);
       return html`<opensprinkler-control .entity=${this.hass!.states[e]}
                    .entities=${p => this._matchingEntities(p)} .hass=${this.hass}
-                   .config=${this.config}
+                   .config=${this.config} .icon=${icon}
+                   .name=${name && computeEntityName(this.hass, this.hass!.states[e], name)}
                 ></opensprinkler-control>`;
     });
   }

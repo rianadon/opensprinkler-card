@@ -8,6 +8,7 @@ import "./opensprinkler-state";
 import "./opensprinkler-control";
 import { OpensprinklerCard } from "./opensprinkler-card";
 import { haStyleDialog, haStyleMoreInfo } from "./ha_style";
+import { computeEntityName } from 'lovelace-timer-bar-card/src/helpers';
 import { EntitiesFunc, hasRunOnce, isController, isEnabled, isProgram, isState, isStation, lineHeight } from "./helpers";
 import { renderState } from "./opensprinkler-state";
 import { styleMap } from "lit/directives/style-map.js";
@@ -71,7 +72,7 @@ export class MoreInfoDialog extends LitElement {
               <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
             </mwc-icon-button>
             <div slot="title" class="main-title" @click=${this._enlarge}>
-              ${this._config.name}
+              ${computeEntityName(this.hass, this.entities(isController)[0], this._config.name)}
             </div>
           </ha-header-bar>
         </div>

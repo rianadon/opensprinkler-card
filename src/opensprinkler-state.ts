@@ -42,7 +42,8 @@ export function renderState(entity: string|EntityConfig, hass: HomeAssistant, mo
   if (typeof entity === 'string') {
     const state = hass.states[entity];
     if (!state) return html`<hui-warning>Entity ${entity} not found</hui-warning>`;
-    config = { entity, name: osName(state) };
+    // Other entities get Home Assistant's default name rather than their `name` attribute
+    config = { entity, name: state.attributes.opensprinkler_type ? osName(state) : undefined };
   } else {
     config = entity;
   }

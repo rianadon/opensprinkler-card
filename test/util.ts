@@ -48,7 +48,7 @@ function mockHomeAssistant({ states, config }: { states: object; config: object 
     // The timer bars attach their click handlers through Home Assistant's action-handler element
     document.body.append(Object.assign(document.createElement('action-handler'), { bind() {} }))
     // The popup shows the controller's entities as Home Assistant entity rows
-    const row = (c: any) => Object.assign(document.createElement('div'), { textContent: c.entity })
+    const row = (c: any) => Object.assign(document.createElement('div'), { textContent: c.name ?? c.entity })
     w.loadCardHelpers = async () => ({ createRowElement: row })
     // The card finds the device's entities in the entity registry
     const list = async () =>
@@ -60,6 +60,11 @@ function mockHomeAssistant({ states, config }: { states: object; config: object 
         localize: (key: string) => key,
         translationMetadata: { translations: {} },
         callService: (...call: any[]) => w.calls.push(call),
+        // Home Assistant 2026.4+ composes names from parts; every entity here is on the device "Yard OS"
+        config: { version: '2026.4.0' },
+        formatEntityName: (s: any, name: any) =>
+            [name ?? { type: 'entity' }].flat().map((p: any) =>
+                p.type === 'device' ? 'Yard OS' : p.type === 'text' ? p.text : s.attributes.friendly_name).join(' '),
     }
     // Home Assistant passes a new hass object (with new state objects) on every change
     w.setStates = (states: object) => (w.card.hass = { ...base, states })
