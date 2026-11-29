@@ -51,11 +51,17 @@ export function osName(entity: HassEntity){
         .replace(/ Station Status$/, '').replace(/ Program Running$/, '').replace(/^OpenSprinkler /, '');
 }
 
-export function isEnabled(entity: HassEntity, func: EntitiesFunc) {
-    return func(isStationProgEnable).find(e => (
+/** Idle stations whose output is open are running only because another station's bundle holds them on */
+export const isBundleOnlyActive = (entity: HassEntity, entities: EntitiesFunc) =>
+    isStation(entity) && entity.state === 'idle' && !entity.attributes.is_master && entity.attributes.index != null &&
+    entities(s => s.attributes.opensprinkler_type === 'station' && s.entity_id.startsWith('binary_sensor.'))
+        .some(s => s.attributes.index == entity.attributes.index && s.state === 'on');
+
+export function isEnabled(entity: HassEntity, func: EntitiesFunc, defaultEnabled = false) {
+    return (func(isStationProgEnable).find(e => (
       e.attributes.index == entity.attributes.index &&
       e.attributes.opensprinkler_type == entity.attributes.opensprinkler_type
-    ))?.state === 'on';
+    ))?.state ?? (defaultEnabled && 'on')) === 'on';
 }
 
 export function lineHeight(size: LineHeight | undefined) {

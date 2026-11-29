@@ -14,9 +14,10 @@ import "./opensprinkler-generic-entity-row";
 import "./opensprinkler-more-info-dialog";
 import "./opensprinkler-control";
 import { MoreInfoDialog } from './opensprinkler-more-info-dialog';
-import { EntitiesFunc, hasManual, hasRainDelayActive, hasRunOnce, isController, isPlayPausable, isProgram, isRainDelayStopTime, isStation, lineHeight, osName, stateActivated, stateWaiting } from './helpers';
+import { EntitiesFunc, hasManual, hasRainDelayActive, hasRunOnce, isBundleOnlyActive, isController, isEnabled, isPlayPausable, isProgram, isRainDelayStopTime, isStation, lineHeight, osName, stateActivated, stateWaiting } from './helpers';
 import { renderState } from './opensprinkler-state';
 import { styleMap } from 'lit/directives/style-map.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { relativeTime } from './relative_time';
 
 // This puts your card into the UI card picker dialog
@@ -98,7 +99,7 @@ export class OpensprinklerCard extends LitElement {
           @hass-more-info=${this._moreInfo}
         ></opensprinkler-generic-entity-row>
         <div .style=${entities.length ? 'margin-top: 12px' : ''}>
-          ${entities.map(s => this._renderStatus(s))}
+          ${repeat(entities, s => s.entity_id, s => this._renderStatus(s))}
         </div>
           ${ (this.config as any).card_stations ? html`<hui-warning>card_stations has been renamed to extra_entities</hui-warning>` : ''}
           ${this.config.extra_entities ?.length ? html`<div class="extras">
@@ -122,8 +123,8 @@ export class OpensprinklerCard extends LitElement {
     if (!oldHass) return true;
     if (haveEntityNamesChanged(oldHass, this.hass!)) return true;
 
-    for (const entity of this._matchingEntities(() => true)) {
-      if (oldHass.states[entity.entity_id] !== entity) return true;
+    for (const { entity_id, device_id } of this.entities ?? []) {
+      if (device_id === this.config.device && oldHass.states[entity_id] !== this.hass?.states[entity_id]) return true;
     }
 
     const input = this.config.input_number?.entity;
@@ -176,10 +177,12 @@ export class OpensprinklerCard extends LitElement {
 
   private _statusEntities() {
     const status = this._matchingEntities(isStation);
-    return status.filter(stateActivated).concat(status.filter(stateWaiting));
+    const active = (s: HassEntity) => stateActivated(s) || isBundleOnlyActive(s, p => this._matchingEntities(p));
+    return status.filter(active).concat(status.filter(stateWaiting));
   }
 
   private _renderStatus(e: HassEntity) {
+    if (e.state === 'idle') return this._renderBundleMember(e);
     const config = fillConfig({
       // These two properties can be overridden
       icon: this.config.icons.station.idle,
@@ -194,6 +197,19 @@ export class OpensprinklerCard extends LitElement {
     return html`<opensprinkler-timer-bar-entity-row
       .config=${config} .hass=${this.hass}>
     </opensprinkler-timer-bar-entity-row>`;
+  }
+
+  private _renderBundleMember(e: HassEntity) {
+    const entities: EntitiesFunc = p => this._matchingEntities(p);
+    const icon = this.config.icons.station[isEnabled(e, entities, true) ? 'active' : 'active_disabled'];
+    // Span a timer row's bar and countdown, like its "Scheduled for" status
+    const { bar_width, text_width, text_min_width } = fillConfig({ ...this.config.bars, type: 'timer-bar-entity-row' });
+    const textWidth = !text_width || text_width === 'auto' ? text_min_width : text_width;
+    const width = parseFloat(textWidth!) ? `calc(${bar_width} + ${textWidth})` : bar_width;
+    return html`<opensprinkler-generic-entity-row class="bundle-member" .hass=${this.hass}
+        .config=${{ entity: e.entity_id, name: osName(e), icon, hide_dots: true }} .stateObj=${e}>
+      <div class="bundle-status" style=${styleMap({ width })}>Bundled</div>
+    </opensprinkler-generic-entity-row>`;
   }
 
   private _renderExtraEntities() {
@@ -231,5 +247,9 @@ export class OpensprinklerCard extends LitElement {
     return 1 + this._statusEntities().length;
   }
 
-  static styles = [styles, css`.header { margin-top: 8px; }`];
+  static styles = [styles, css`
+    .header { margin-top: 8px; }
+    .bundle-member { height: var(--opensprinkler-timer-height); }
+    .bundle-status { flex-shrink: 0; color: var(--secondary-text-color, #eee); }
+  `];
 }

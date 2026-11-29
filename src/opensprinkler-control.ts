@@ -6,7 +6,7 @@ import { HomeAssistant } from 'custom-card-helpers';
 import { localize } from 'lovelace-timer-bar-card/src/timer-bar-entity-row';
 
 import {
-  EntitiesFunc, isController, isEnabled, isProgram, isRunOnce, isStation,
+  EntitiesFunc, isBundleOnlyActive, isController, isEnabled, isProgram, isRunOnce, isStation,
   osName, stateActivated, stateStoppable } from './helpers';
 import { HassEntity, IconSet, OpensprinklerCardConfig } from './types';
 
@@ -61,6 +61,7 @@ export class OpensprinklerControl extends LitElement {
   private _state(enabled: boolean) {
     if (isRunOnce(this.entity)) return 'Running';
     if (isStation(this.entity)) {
+      if (isBundleOnlyActive(this.entity, this.entities)) return 'Bundled';
       if (this.entity.state === 'idle' && !enabled) return 'Disabled';
       if (this.entity.state === 'once_program') return 'Once Program';
       if (this.entity.state === 'master_engaged') return 'Master Engaged';
@@ -84,7 +85,7 @@ export class OpensprinklerControl extends LitElement {
   /** Whether the station or program is running (waiting stations are not) */
   private _on() {
     if (isRunOnce(this.entity)) return true;
-    if (isStation(this.entity)) return stateActivated(this.entity);
+    if (isStation(this.entity)) return stateActivated(this.entity) || isBundleOnlyActive(this.entity, this.entities);
     return isProgram(this.entity) && this.entity.state === 'on';
   }
 

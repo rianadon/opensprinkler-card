@@ -1,8 +1,10 @@
 import test from 'ava'
 import type { Browser, Locator } from 'playwright'
 import {
+    barTexts,
     controller,
     deepText,
+    entities,
     launchBrowser,
     openCard,
     program,
@@ -18,23 +20,6 @@ test.before(async () => {
     browser = await launchBrowser()
 })
 test.after.always(async () => await browser?.close())
-
-/** A controller with three idle stations and a program; `overrides` replace entities with the same id */
-const entities = (overrides: MockEntity[][] = []): MockEntity[] => {
-    const all = [
-        ...controller(),
-        ...station(0, 'Front Lawn'),
-        ...station(1, 'Arbor Drip'),
-        ...station(2, 'Back Yard'),
-        ...program(0, 'Morning'),
-        ...overrides.flat(),
-    ]
-    return [...new Map(all.map((e) => [e.entity_id, e])).values()]
-}
-
-/** Text of each timer bar (running or waiting station) in the card */
-const barTexts = async (card: Locator) =>
-    Promise.all((await card.locator('opensprinkler-timer-bar-entity-row').all()).map(deepText))
 
 test('Idle controller shows only the header', async (t) => {
     const { card } = await openCard(browser, entities())

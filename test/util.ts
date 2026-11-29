@@ -20,6 +20,8 @@ export const station = (index: number, name: string, state = 'idle', extra = {})
     entity(`sensor.${slug(name)}_station_status`, state, os('station', index, name, extra)),
     entity(`switch.${slug(name)}_station_enabled`, 'on', os('station', index, name)),
 ]
+export const stationRunning = (index: number, name: string, state = 'on') =>
+    entity(`binary_sensor.${slug(name)}_station_running`, state, os('station', index, name, { device_class: 'running' }))
 export const program = (index: number, name: string, state = 'off') => [
     entity(`binary_sensor.${slug(name)}_program_running`, state, os('program', index, name)),
     entity(`switch.${slug(name)}_program_enabled`, 'on', os('program', index, name)),
@@ -66,8 +68,12 @@ function mockHomeAssistant({ states, config }: { states: object; config: object 
             [name ?? { type: 'entity' }].flat().map((p: any) =>
                 p.type === 'device' ? 'Yard OS' : p.type === 'text' ? p.text : s.attributes.friendly_name).join(' '),
     }
-    // Home Assistant passes a new hass object (with new state objects) on every change
-    w.setStates = (states: object) => (w.card.hass = { ...base, states })
+    // Home Assistant passes a new hass object on every change, keeping the state objects that didn't change
+    w.setStates = (states: Record<string, object>) => {
+        const old = w.card.hass?.states ?? {}
+        const same = (id: string) => JSON.stringify(old[id]) === JSON.stringify(states[id])
+        w.card.hass = { ...base, states: Object.fromEntries(Object.keys(states).map((id) => [id, same(id) ? old[id] : states[id]])) }
+    }
     document.body.append((w.card = document.createElement('opensprinkler-card')))
     w.card.setConfig({ type: 'custom:opensprinkler-card', device: 'os', ...config })
     w.setStates(states)
@@ -112,3 +118,20 @@ export async function waitForText(loc: Locator, pred: (text: string) => boolean)
         await new Promise((r) => setTimeout(r, 50))
     return deepText(loc)
 }
+
+/** A controller with three idle stations and a program; `overrides` replace entities with the same id */
+export const entities = (overrides: MockEntity[][] = []): MockEntity[] => {
+    const all = [
+        ...controller(),
+        ...station(0, 'Front Lawn'),
+        ...station(1, 'Arbor Drip'),
+        ...station(2, 'Back Yard'),
+        ...program(0, 'Morning'),
+        ...overrides.flat(),
+    ]
+    return [...new Map(all.map((e) => [e.entity_id, e])).values()]
+}
+
+/** Text of each timer bar (running or waiting station) in the card */
+export const barTexts = async (card: Locator) =>
+    Promise.all((await card.locator('opensprinkler-timer-bar-entity-row').all()).map(deepText))
